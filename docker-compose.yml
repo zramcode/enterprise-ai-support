@@ -1,0 +1,21 @@
+services:
+ postgres:
+  image: pgvector/pgvector:pg17
+  container_name: enterprise-postgres
+  environment:
+    POSTGRES_PASSWORD: postgres
+    POSTGRES_DB: enterprise_support
+    POSTGRES_USER : app_user
+  restart: unless-stopped
+  ports:
+      - "127.0.0.1:${POSTGRES_PORT}:5432"
+  volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/schema.sql:/docker-entrypoint-initdb.d/schema.
+  healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app_user -d enterprise_support"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+volumes:
+  pgdata:

@@ -1,0 +1,80 @@
+# ==============================
+# Environment & Secrets
+# ==============================
+.env
+.env.*
+!.env.example
+
+# ==============================
+# Python
+# ==============================
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+.Python
+
+# Virtual Environments
+venv/
+.venv/
+env/
+ENV/
+
+# ==============================
+# Testing & Coverage
+# ==============================
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# ==============================
+# IDE & Editor
+# ==============================
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ==============================
+# Logs
+# ==============================
+*.log
+logs/
+
+# ==============================
+# Knowledge Base & Uploaded Files
+# ==============================
+data/knowledge_base/*
+!data/knowledge_base/.gitkeep
+
+# Ignore other local data
+data/uploads/
+data/temp/
+data/processed/
+
+# ==============================
+# Database & Vector Data
+# ==============================
+*.db
+*.sqlite
+*.sqlite3
+pgdata/
+postgres_data/
+
+# ==============================
+# Frontend
+# ==============================
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+frontend/.next/
+frontend/coverage/
+
+# ==============================
+# OS
+# ==============================
+.DS_Store
+Thumbs.db
