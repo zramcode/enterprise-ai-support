@@ -1,8 +1,6 @@
 from pathlib import Path
-
-import fitz  # PyMuPDF
 from docx import Document as WordDocument #python-docx
-
+import pymupdf 
 
 def extract_text(file_path: Path) -> str:
     """
@@ -37,7 +35,7 @@ def _extract_txt(file_path: Path) -> str:
 def _extract_pdf(file_path: Path) -> str:
     pages = []
 
-    with fitz.open(file_path) as pdf:
+    with pymupdf.fitz.open(file_path) as pdf:
         for page in pdf:
             page_text = page.get_text("text")
 

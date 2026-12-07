@@ -31,12 +31,16 @@ def retrieve_relevant_chunks(
 
     # 3. Format results
     retrieved_chunks = []
-
     for chunk, distance in results:
+        similarity = 1 - float(distance)
+        if similarity < settings.RETRIEVAL_SIMILARITY_THRESHOLD:
+            continue
         retrieved_chunks.append({
             "chunk_id": chunk.id,
             "document_id": chunk.document_id,
             "chunk_index": chunk.chunk_index,
+            "document_title": chunk.document.title,
+            "section_title": chunk.section_title,
             "content": chunk.content,
             "distance": float(distance),
             "similarity": 1 - float(distance),

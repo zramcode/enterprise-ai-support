@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends , HTTPException , status,  UploadFile, File
+
 from sqlalchemy.orm import Session
 from app.database.dependencies import get_db
 from app.repositories import document_repository
-from app.schemas.document import DocumentResponse , DocumentCreate , IngestionResponse
-from app.services import ingestion , document_pipeline
-from app.schemas.document import DocumentUploadResponse
+from app.schemas.document import DocumentCreate, DocumentResponse, DocumentUploadResponse
+from app.services import ingestion , document_pipeline, document_service
 
 
 router  = APIRouter()
@@ -12,18 +12,61 @@ router  = APIRouter()
 
 @router.get("/", response_model = list[DocumentResponse])
 def list_documents(db : Session = Depends(get_db),):
-    return document_repository.get_documents(db)
+    return document_service.list_documents(db)
 
 @router.get("/id", response_model = DocumentResponse)
 def get_document(document_id : int ,db : Session = Depends(get_db), ):
-    document =  document_repository.get_document(db , document_id)
-    if document is None : 
-        raise HTTPException(
-            status_code= status.HTTP_404_NOT_FOUND,
-            detail = "Dokument wird nicht gefunden."
+    try:
+        return document_service.get_document(
+            db=db,
+            document_id=document_id,
         )
-    return document
 
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An unexpected error occurred while retrieving the document.",
+        ) from exc
+
+@router.delete(
+    "/{document_id}", response_model = dict[str, str],
+    status_code=status.HTTP_200_OK,
+)
+def delete_document(
+    document_id: int,
+    db: Session = Depends(get_db),
+):
+    try:
+        result = document_service.delete_document(
+            db=db,
+            document_id=document_id,
+        )
+
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(exc),
+        ) from exc
+
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An unexpected error occurred while deleting the document.",
+        ) from exc
+    return {"message": "Document deleted successfully."}
+    
 @router.post("/", response_model= DocumentResponse,
              status_code= status.HTTP_201_CREATED)
 def create_document(document_data : DocumentCreate,
@@ -33,55 +76,6 @@ def create_document(document_data : DocumentCreate,
             document_data= document_data
         )
     return document
-
-@router.post(
-    "/{document_id}/ingest",
-    response_model=IngestionResponse,
-)
-def ingest_document(
-    document_id: int,
-    db: Session = Depends(get_db),
-):
-    document = document_repository.get_document(db, document_id)
-
-    if document is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Document not found",
-        )
-
-    if not document.source_path:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Document has no source path",
-        )
-
-    try:
-        chunks = ingestion.load_and_splitt_document(document.source_path)
-
-        chunks_created = document_repository.replace_document_chunks(
-            db=db,
-            document_id=document.id,
-            chunks=chunks,
-        )
-
-    except FileNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(exc),
-        ) from exc
-
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(exc),
-        ) from exc
-
-    return IngestionResponse(
-        document_id=document.id,
-        chunks_created=chunks_created,
-        status="success",
-    )
 
 @router.post(
     "/upload",
@@ -129,3 +123,4 @@ def upload_document(
 
     finally:
         file.file.close()
+

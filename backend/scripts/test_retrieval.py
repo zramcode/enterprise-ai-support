@@ -7,7 +7,7 @@ db = SessionLocal()
 try:
     results = retrieve_relevant_chunks(
         db=db,
-        query="How can I learn Python?",
+        query="How work VPN?",
         top_k=5,
     )
 

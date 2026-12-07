@@ -35,3 +35,4 @@ class IngestionResponse(BaseModel):
 class DocumentUploadResponse(DocumentResponse):
     chunks_created: int
     status: str
+

@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 from pathlib import Path
-
+import logging
 from app.config import settings
 from app.schemas.document import DocumentCreate
 from app.repositories import document_repository
@@ -40,8 +40,8 @@ def process_uploaded_document(
         # 3. Split text into chunks
         chunks = text_splitter(
             text=text,
-            chunk_size=500,
-            chunk_overlap=80,
+            chunk_size=settings.CHUNK_SIZE,
+            chunk_overlap=settings.CHUNK_OVERLAP,
         )
 
         if not chunks:
@@ -98,10 +98,9 @@ def process_uploaded_document(
 
         # 8. Commit database transaction
         db.commit()
-        db.refresh(document)
-
-        return document, chunks_created
-
+        #الان اگر commit موفق شود ولی refresh خطا بدهد، فایل پاک می‌شود اما رکوردش در دیتابیس می‌ماند.
+        #db.refresh(document)
+        #return document, chunks_created
     except Exception:
         db.rollback()
 
@@ -110,6 +109,9 @@ def process_uploaded_document(
             try:
                 delete_stored_file(relative_path)
             except OSError:
-                pass
-
+                logger = logging.getLogger(__name__)
+                logger.exception("Could not delete file: %s", relative_path)
         raise
+    
+    db.refresh(document)
+    return document, chunks_created

@@ -1,5 +1,6 @@
 from sqlalchemy import select, delete, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session,joinedload
+
 
 from app.database.models import Document , DocumentChunk
 from app.schemas.document import DocumentCreate
@@ -42,23 +43,26 @@ def get_documents(
 
     statement = (
         select(Document)
-        .order_by(Document.id.desc())
-        .limit(100)
+        .order_by(Document.created_at.desc())
     )
 
     return list(db.scalars(statement).all())
 
+def delete_document(db, document: Document) -> None:
+       db.delete(document)
+       db.flush()
+
+
 def replace_document_chunks(db: Session, document_id: int,chunks : list[str] , embeddings : list[list[float]], model_name : str) -> int:
-     """
+    """
     Replace all existing chunks for a document.
     Returns the number of newly created chunks.
     """
-     try:
-         db.execute(
+    db.execute(
              delete(DocumentChunk).where(DocumentChunk.document_id == document_id)
          )
 
-         new_chunks = [DocumentChunk( 
+    new_chunks = [DocumentChunk( 
                 document_id=document_id,
                 chunk_index=index,
                 content=content,
@@ -76,14 +80,11 @@ def replace_document_chunks(db: Session, document_id: int,chunks : list[str] , e
                 zip(chunks, embeddings)
             )]
          
-         db.add_all(new_chunks)
-         
-         db.flush()
-         return len(new_chunks)
-     
-     except Exception:
-         db.rollback()
-         raise
+    db.add_all(new_chunks)     
+    db.flush()
+    return len(new_chunks)
+
+
 
 def get_chunks_pending_embedding(db: Session, document_id: int, model_name: str)-> list[DocumentChunk]:
     """
@@ -122,10 +123,8 @@ def search_similar_chunks( db: Session,
         query_embedding
     )
     statement = (
-        select(
-            DocumentChunk,
-            distance.label("distance"),
-        )
+        select(DocumentChunk, distance.label("distance"))
+        .options(joinedload(DocumentChunk.document))
         .where(
             DocumentChunk.embedding.is_not(None),
             DocumentChunk.embedding_model == model_name,

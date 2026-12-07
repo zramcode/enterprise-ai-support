@@ -19,7 +19,14 @@ class Settings(BaseSettings):
     EMBEDDING_MODEL: str = "nomic-embed-text"
     EMBEDDING_DIMENSIONS: int = 768
     EMBEDDING_BATCH_SIZE: int = 16
-    
+    LLM_TEMPERATURE: float = 0.0
+    LLM_MODEL: str = "llama3.2:1b"
+    LLM_TIMEOUT: int = 300
+    LLM_NUM_PREDICT: int = 120
+    RETRIEVAL_SIMILARITY_THRESHOLD: float = 0.60
+    CHUNK_SIZE: int = 500
+    CHUNK_OVERLAP: int = 80
+
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",
         env_file_encoding="utf-8",
