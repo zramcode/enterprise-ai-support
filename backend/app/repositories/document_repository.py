@@ -62,24 +62,28 @@ def replace_document_chunks(db: Session, document_id: int,chunks : list[str] , e
              delete(DocumentChunk).where(DocumentChunk.document_id == document_id)
          )
 
-    new_chunks = [DocumentChunk( 
-                document_id=document_id,
-                chunk_index=index,
-                content=content,
-                content_type="text",
-                page_number=None,
-                section_title=None,
-                metadata_ = {
-                    "chunking_strategy": "recursive_character",
-                    "chunk_size": 500,
-                    "chunk_overlap": 80
-                },
-                embedding=embedding,
-                embedding_model=model_name,)
-                for index, (content, embedding) in enumerate(
-                zip(chunks, embeddings)
-            )]
-         
+    new_chunks = []
+
+    for chunk_index, (chunk, embedding) in enumerate(
+        zip(chunks, embeddings)
+    ):
+        new_chunks.append(
+            DocumentChunk(
+            document_id=document_id,
+            chunk_index=chunk_index,
+            content=chunk["content"],
+            content_type="text",
+            page_number=chunk.get("page_number"),
+            section_title=chunk.get("section_title"),
+            metadata_={
+                **chunk.get("metadata", {}),
+                "chunking_strategy": "structure_aware",
+            },
+            embedding=embedding,
+            embedding_model=model_name,
+            )
+        )
+
     db.add_all(new_chunks)     
     db.flush()
     return len(new_chunks)

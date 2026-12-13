@@ -7,12 +7,13 @@ from app.repositories import document_repository
 
 from app.services.ingestion import load_and_splitt_document
 from app.services.embedding import generate_embeddings
-from app.services.chunking import text_splitter
 from app.services.document_parser import extract_text
 from app.services.file_storage import (
     save_uploaded_file,
     delete_stored_file,
 )
+from app.services.chunking import build_chunks
+from app.services.document_parser import extract_document_structure
 
 
 def process_uploaded_document(
@@ -29,26 +30,35 @@ def process_uploaded_document(
             content=content,
         )
 
-        # 2. Extract text
-        text = extract_text(file_path)
+        # 2. Extract structured document blocks
+        blocks = extract_document_structure(file_path)
 
-        if not text.strip():
+        if not blocks:
             raise ValueError(
                 "No readable text found in the uploaded file."
             )
 
-        # 3. Split text into chunks
-        chunks = text_splitter(
-            text=text,
-            chunk_size=settings.CHUNK_SIZE,
-            chunk_overlap=settings.CHUNK_OVERLAP,
-        )
+        # 3. Build structure-aware chunks
+        chunks = build_chunks(
+                blocks=blocks,
+                chunk_size=settings.CHUNK_SIZE,
+                chunk_overlap=settings.CHUNK_OVERLAP,
+            )
 
         if not chunks:
             raise ValueError(
                 "No chunks were generated."
             )
 
+        # 4. Prepare enriched text for embedding
+        embedding_texts = [
+            (
+                f"Section: {chunk['section_title']}\n\n"
+                f"{chunk['content']}"
+            )
+            for chunk in chunks
+        ]
+            
         # 4. Generate embeddings in batches
         batch_size = settings.EMBEDDING_BATCH_SIZE
 
@@ -56,16 +66,19 @@ def process_uploaded_document(
             raise ValueError(
                 "Embedding batch size must be greater than zero."
             )
-
         embeddings = []
 
         for start in range(0, len(chunks), batch_size):
-            batch = chunks[start:start + batch_size]
+
+            batch = embedding_texts[start:start + batch_size]
 
             batch_embeddings = generate_embeddings(batch)
 
             embeddings.extend(batch_embeddings)
-
+        if len(embeddings) != len(chunks):
+            raise ValueError(
+                "Number of embeddings does not match number of chunks."
+            )
         # 5. Prepare document data
         original_name = Path(
             filename.replace("\\", "/")

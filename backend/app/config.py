@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     RETRIEVAL_SIMILARITY_THRESHOLD: float = 0.60
     CHUNK_SIZE: int = 500
     CHUNK_OVERLAP: int = 80
+    RETRIEVAL_TOP_K: int = 5
 
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",
