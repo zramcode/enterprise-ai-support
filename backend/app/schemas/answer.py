@@ -18,7 +18,7 @@ class AnswerSource(BaseModel):
 
 
 class AnswerResponse(BaseModel):
-    conversation_id: int 
+    conversation_id: int | None
     query: str
     answer: str
     sources: list[AnswerSource]

@@ -4,8 +4,6 @@ import logging
 from app.config import settings
 from app.schemas.document import DocumentCreate
 from app.repositories import document_repository
-
-from app.services.ingestion import load_and_splitt_document
 from app.services.embedding import generate_embeddings
 from app.services.document_parser import extract_text
 from app.services.file_storage import (

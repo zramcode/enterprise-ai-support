@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.database.dependencies import get_db
 from app.repositories import document_repository
 from app.schemas.document import DocumentCreate, DocumentResponse, DocumentUploadResponse
-from app.services import ingestion , document_pipeline, document_service
+from app.services import document_pipeline, document_service
 
 
 router  = APIRouter()

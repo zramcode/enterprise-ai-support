@@ -1,6 +1,6 @@
 
 from app.database.session import SessionLocal
-from app.services.query_condensation import condense_question
+from app.services.query_condensation import condense_question_with_llm
 
 
 db = SessionLocal()
@@ -10,7 +10,7 @@ try:
 
     current_question = ""
 
-    result = condense_question(
+    result = condense_question_with_llm(
         db=db,
         conversation_id=conversation_id,
         current_question=current_question,
