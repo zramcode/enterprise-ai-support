@@ -121,102 +121,174 @@ def _extract_docx_structure(file_path: Path) -> list[dict]:
     return blocks
 
 
+
 def _extract_pdf_structure(file_path: Path) -> list[dict]:
-    raw_blocks = []
+    structured_blocks = []
 
     with pymupdf.open(file_path) as pdf:
         for page_number, page in enumerate(pdf, start=1):
 
             page_dict = page.get_text("dict")
+            page_lines = []
 
+            # Step 1: Extract each line independently
             for block in page_dict["blocks"]:
-
                 if block.get("type") != 0:
                     continue
 
-                lines = []
-                font_sizes = []
-                bold_count = 0
-                span_count = 0
-
                 for line in block.get("lines", []):
-                    line_text = ""
+                    spans = line.get("spans", [])
 
-                    for span in line.get("spans", []):
-                        span_text = span.get("text", "")
+                    line_text = "".join(
+                        span.get("text", "")
+                        for span in spans
+                    ).strip()
 
-                        if span_text.strip():
-                            line_text += span_text
-                            font_sizes.append(span.get("size", 0))
+                    if not line_text:
+                        continue
 
-                            # PyMuPDF bold flag
-                            if span.get("flags", 0) & 16:
-                                bold_count += 1
+                    font_sizes = [
+                        span.get("size", 0)
+                        for span in spans
+                        if span.get("text", "").strip()
+                    ]
 
-                            span_count += 1
+                    bold_count = sum(
+                        1 for span in spans
+                        if span.get("text", "").strip()
+                        and span.get("flags", 0) & 16
+                    )
 
-                    if line_text.strip():
-                        lines.append(line_text.strip())
+                    span_count = sum(
+                        1 for span in spans
+                        if span.get("text", "").strip()
+                    )
 
-                text = "\n".join(lines).strip()
+                    page_lines.append({
+                        "text": line_text,
+                        "y0": line["bbox"][1],
+                        "x0": line["bbox"][0],
+                        "avg_font_size": (
+                            sum(font_sizes) / len(font_sizes)
+                            if font_sizes else 0
+                        ),
+                        "max_font_size": max(font_sizes, default=0),
+                        "bold_ratio": (
+                            bold_count / span_count
+                            if span_count else 0
+                        ),
+                    })
 
-                if not text:
-                    continue
+            if not page_lines:
+                continue
 
-                avg_font_size = (
-                    sum(font_sizes) / len(font_sizes)
-                    if font_sizes else 0
-                )
+            # Step 2: Sort lines by their vertical position
+            page_lines.sort(key=lambda item: (item["y0"], item["x0"]))
 
-                max_font_size = max(font_sizes, default=0)
+            # Step 3: Estimate normal line spacing
+            gaps = [
+                page_lines[i + 1]["y0"] - page_lines[i]["y0"]
+                for i in range(len(page_lines) - 1)
+                if page_lines[i + 1]["y0"] > page_lines[i]["y0"]
+            ]
 
-                bold_ratio = (
-                    bold_count / span_count
-                    if span_count else 0
-                )
+            normal_gap = median(gaps) if gaps else 0
 
-                raw_blocks.append({
-                    "text": text,
+            # Step 4: Estimate body font size
+            font_sizes = [
+                line["avg_font_size"]
+                for line in page_lines
+                if line["avg_font_size"] > 0
+            ]
+
+            body_font_size = (
+                median(font_sizes) if font_sizes else 0
+            )
+
+            current_paragraph = []
+
+            def flush_paragraph():
+                nonlocal current_paragraph
+
+                if not current_paragraph:
+                    return
+
+                structured_blocks.append({
+                    "type": "paragraph",
+                    "text": " ".join(
+                        item["text"] for item in current_paragraph
+                    ),
                     "page_number": page_number,
-                    "avg_font_size": avg_font_size,
-                    "max_font_size": max_font_size,
-                    "bold_ratio": bold_ratio,
                 })
 
-    if not raw_blocks:
-        return []
+                current_paragraph = []
 
-    body_font_size = median(
-        block["avg_font_size"]
-        for block in raw_blocks
-        if block["avg_font_size"] > 0
-    ) if any(block["avg_font_size"] > 0 for block in raw_blocks) else 0
+            # Step 5: Detect headings and build paragraphs
+            for index, line in enumerate(page_lines):
 
-    structured_blocks = []
+                text = line["text"]
 
-    for block in raw_blocks:
-        text = block["text"]
-
-        is_heading = (
-            len(text) <= 150
-            and not text.endswith((".", "?", "!", ";"))
-            and (
-                (
-                    body_font_size > 0
-                    and block["max_font_size"] >= body_font_size * 1.18
+                next_line = (
+                    page_lines[index + 1]
+                    if index + 1 < len(page_lines)
+                    else None
                 )
-                or (
-                    block["bold_ratio"] >= 0.6
-                    and len(text) <= 100
-                )
-            )
-        )
 
-        structured_blocks.append({
-            "type": "heading" if is_heading else "paragraph",
-            "text": text,
-            "page_number": block["page_number"],
-        })
+                is_heading = False
+
+                # Rule 1: Font size or bold-based detection
+                if (
+                    len(text) <= 150
+                    and (
+                        (
+                            body_font_size > 0
+                            and line["max_font_size"]
+                            >= body_font_size * 1.18
+                        )
+                        or (
+                            line["bold_ratio"] >= 0.6
+                            and len(text) <= 100
+                        )
+                    )
+                ):
+                    is_heading = True
+
+                # Rule 2: Layout-based detection
+                if (
+                    not is_heading
+                    and next_line
+                    and normal_gap > 0
+                ):
+                    gap = next_line["y0"] - line["y0"]
+
+                    if (
+                        len(text) <= 100
+                        and len(next_line["text"]) > max(30, len(text) * 1.2)
+                        and gap < normal_gap * 0.75
+                    ):
+                        is_heading = True
+
+                if is_heading:
+                    flush_paragraph()
+
+                    structured_blocks.append({
+                        "type": "heading",
+                        "text": text,
+                        "page_number": page_number,
+                    })
+
+                    continue
+
+                # Step 6: Separate paragraphs using vertical spacing
+                if current_paragraph and normal_gap > 0:
+                    gap = line["y0"] - current_paragraph[-1]["y0"]
+
+                    if gap > normal_gap * 1.4:
+                        flush_paragraph()
+
+                current_paragraph.append(line)
+
+            flush_paragraph()
 
     return structured_blocks
 

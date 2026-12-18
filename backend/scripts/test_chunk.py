@@ -11,7 +11,7 @@ file_path = (
     PROJECT_ROOT
     / "data"
     / "knowledge_base"
-    / "vpn_guide.txt"
+    / "python1.pdf"
 )
 
 blocks = extract_document_structure(file_path)
@@ -22,6 +22,7 @@ if not blocks:
             )
 for block in blocks:
     print(f"block : {block}")
+
 chunks = build_chunks(
                 blocks=blocks,
                 chunk_size=settings.CHUNK_SIZE,
@@ -38,5 +39,5 @@ print(f"Total chunks: {len(chunks)}")
 print(file_path)
 for index, chunk in enumerate(chunks):
     print(f"\n--- Chunk {index} ---")
-    print(f"Characters: {len(chunk)}")
+    print(f"Characters: {len(chunk['content'])}")
     print(chunk)
