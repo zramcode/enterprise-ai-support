@@ -1,0 +1,11 @@
+pyproject.toml
+src/conversational_intelligence/__init__.py
+src/conversational_intelligence/condenser.py
+src/conversational_intelligence/pipeline.py
+src/conversational_intelligence/router.py
+src/conversational_intelligence/types.py
+src/conversational_intelligence.egg-info/PKG-INFO
+src/conversational_intelligence.egg-info/SOURCES.txt
+src/conversational_intelligence.egg-info/dependency_links.txt
+src/conversational_intelligence.egg-info/top_level.txt
+tests/test_pipeline.py
